@@ -46,7 +46,7 @@ you/firmware
 gh extension install jorgeafonsoblandez/gh-repo-audit
 ```
 
-Needs `gh` (logged in with `gh auth login`) and Python 3.9 or newer. No other dependencies, no token to set up:
+Needs `gh` (logged in with `gh auth login`) and Python 3.10 or newer. No other dependencies, no token to set up:
 it uses your `gh` login.
 
 ## Use
@@ -111,7 +111,7 @@ finds its latest release. Nine repositories take about 6 seconds.
 
 ```sh
 python -m unittest discover -s tests
-ruff check --line-length 120 --select E,F,W,I,B,UP --target-version py39 .
+ruff check --line-length 120 --select E,F,W,I,B,UP --target-version py310 .
 ```
 
 ## License

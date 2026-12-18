@@ -477,7 +477,7 @@ def audit(repos: list[dict], now: datetime, stale_days=180, pr_days=30, check_ve
         used |= {a.lower() for a, _, _ in refs}
     latest = tags_fetcher(used) if check_versions and used else {}
     findings = []
-    for repo, act, refs in zip(repos, actions, refs_by_repo):
+    for repo, act, refs in zip(repos, actions, refs_by_repo, strict=True):
         act = {**act, "refs": refs, "latest": latest}
         findings += repo_findings(repo, act, now, stale_days, pr_days)
     return findings

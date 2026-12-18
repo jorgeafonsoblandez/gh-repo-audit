@@ -9,14 +9,14 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python: ["3.9", "3.13"]
+        python: ["3.10", "3.13"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
       - run: pip install ruff
-      - run: ruff check --line-length 120 --select E,F,W,I,B,UP --target-version py39 .
+      - run: ruff check --line-length 120 --select E,F,W,I,B,UP --target-version py310 .
       - run: python -m unittest discover -s tests -v
       - name: Real run against this repository
         run: ./gh-repo-audit -R "$GITHUB_REPOSITORY" --fail-on never
