@@ -1,0 +1,116 @@
+# gh repo-audit
+
+A [GitHub CLI](https://cli.github.com) extension that finds what is quietly broken across **all** your
+repositories, in one command:
+
+- scheduled workflows GitHub **switched off** after 60 days without activity;
+- workflows whose latest run on the default branch **failed**, including scheduled ones nobody watches;
+- **retired** actions (`upload-artifact@v3`, `cache@v2`...) and **retired runners** (`ubuntu-20.04`,
+  `windows-2019`, `macos-13`...), which make jobs fail;
+- **script injection**: `${{ github.event.issue.title }}` and similar pasted into `run:`, which lets anyone
+  who opens an issue run commands with your token;
+- `pull_request_target` workflows that check out the pull request's code;
+- actions several majors behind their latest release (looked up live);
+- open **Dependabot alerts**, or alerts switched off in repositories that have dependencies;
+- Dependabot or Renovate PRs left open for weeks, stale PRs and branches;
+- public repositories with no license, README, description, topics or branch protection.
+
+Every finding comes with the command or link that fixes it.
+
+```text
+$ gh repo-audit
+Auditing 23 repositories...
+you/firmware
+  ERROR  `actions/upload-artifact@v3` has been retired by GitHub; steps using it fail.  [.github/workflows/main.yml:34]
+         fix: Update to `actions/upload-artifact@v7`.
+  ERROR  `actions/download-artifact@v2` has been retired by GitHub; steps using it fail.  [.github/workflows/main.yml:44]
+         fix: Update to `actions/download-artifact@v8`.
+  WARN   `actions/checkout@v2` is 5 major versions behind (latest v7.0.1); old majors stop getting fixes and runtime updates.  [.github/workflows/component.yml:10]
+         fix: Update to `actions/checkout@v7` after reading its release notes.
+  INFO   No push for 1035 days. Archive it if it is finished.
+         fix: gh repo archive you/firmware
+
+you/site
+  ERROR  GitHub switched off workflow "rebuild" after 60 days without repository activity; its schedule no longer runs.  [.github/workflows/rebuild.yml]
+         fix: gh workflow enable 81234567 -R you/site
+...
+23 repositories audited: 4 error(s), 11 warning(s), 19 note(s). 9 with nothing to report.
+```
+
+## Install
+
+```sh
+gh extension install jorgeafonsoblandez/gh-repo-audit
+```
+
+Needs `gh` (logged in with `gh auth login`) and Python 3.9 or newer. No other dependencies, no token to set up:
+it uses your `gh` login.
+
+## Use
+
+```sh
+gh repo-audit                       # every repository you own
+gh repo-audit my-org                # an organization
+gh repo-audit -R owner/name         # one repository
+gh repo-audit --min-severity warn   # hide notes
+gh repo-audit --only workflow_disabled,workflow_failing
+gh repo-audit --format md > audit.md        # also json, csv
+```
+
+| Option | Meaning |
+|---|---|
+| `--forks`, `--archived` | Include forks and archived repositories (skipped by default) |
+| `--public-only` | Skip private repositories |
+| `--stale-days N` | Branch age that counts as stale (default 180) |
+| `--pr-days N` | Pull request age that counts as stale (default 30) |
+| `--no-version-check` | Skip the live lookup of each action's latest release |
+| `--fail-on error\|warn\|info\|never` | Exit 1 when a finding at that level exists (default `error`) |
+
+It reads only. It never changes a repository; the `fix:` lines are for you to run.
+
+## Checks
+
+| Check | Level | What it means |
+|---|---|---|
+| `workflow_disabled` | error | GitHub disabled a scheduled workflow after 60 days without activity |
+| `workflow_failing` | error | Latest completed run of an active workflow on the default branch failed |
+| `checks_failing` | error | Status checks on the default branch's latest commit fail (non-Actions CI) |
+| `retired_action` | error | Action version GitHub has shut down |
+| `retired_runner` | error | `runs-on` image GitHub has removed |
+| `script_injection` | error | Untrusted event text expanded inside `run:` or `github-script` |
+| `pr_target_checkout` | error | `pull_request_target` checks out the PR head |
+| `dependabot_alerts` | error / warn | Open alerts; error when any is critical or high |
+| `outdated_action` | warn / info | Behind the action's latest major: warn at 2+, note at 1. SHA-pinned actions are skipped |
+| `deprecated_command` | warn | `::set-output` / `::save-state` |
+| `stale_dependency_prs` | warn | Dependabot or Renovate PRs open longer than `--pr-days` |
+| `no_license` | warn | Public repository with no license |
+| `no_readme` | warn | No README at the top level |
+| `no_permissions` | info | Workflow without a `permissions:` block |
+| `dependabot_off` | info | Alerts off in a repository with a dependency manifest |
+| `stale_prs`, `stale_branches` | info | Old pull requests and branches |
+| `no_description`, `no_topics`, `unprotected_branch`, `inactive` | info | Housekeeping for public repositories |
+
+Data you cannot see is skipped rather than guessed: auditing someone else's repositories shows no Dependabot
+results, and organization-level rulesets are not counted as branch protection.
+
+## Run it every week
+
+[`examples/weekly-audit.yml`](examples/weekly-audit.yml) runs the audit every Monday in GitHub Actions and keeps a
+single issue up to date with the Markdown report.
+
+## How it works
+
+One GraphQL query per 10 repositories reads metadata, workflow files, alerts, pull requests and branches. Then
+one REST call per repository with workflows reads their state and latest runs, and one call per distinct action
+finds its latest release. 23 repositories take about 10 seconds.
+
+## Development
+
+```sh
+python -m unittest discover -s tests
+ruff check --line-length 120 --select E,F,W,I,B,UP --target-version py39 .
+```
+
+## License
+
+MIT

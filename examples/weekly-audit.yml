@@ -1,0 +1,33 @@
+# Copy to .github/workflows/ in any repository. Every Monday it audits all your repositories
+# and keeps one issue up to date with the result.
+#
+# Needs a secret AUDIT_TOKEN: a fine-grained token for "All repositories" with read access to
+# Actions, Administration, Contents, Dependabot alerts, Metadata and Pull requests.
+name: weekly repo audit
+on:
+  schedule:
+    - cron: "23 7 * * 1"
+  workflow_dispatch:
+permissions:
+  issues: write
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Audit
+        env:
+          GH_TOKEN: ${{ secrets.AUDIT_TOKEN }}
+        run: |
+          gh extension install jorgeafonsoblandez/gh-repo-audit
+          gh repo-audit "$GITHUB_REPOSITORY_OWNER" --format md --fail-on never > audit.md
+      - name: Update the audit issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh issue list -R "$GITHUB_REPOSITORY" --label repo-audit --state open --json number --jq '.[0].number')
+          if [ -n "$n" ]; then
+            gh issue edit "$n" -R "$GITHUB_REPOSITORY" --body-file audit.md
+          else
+            gh label create repo-audit -R "$GITHUB_REPOSITORY" --color BFD4F2 2>/dev/null || true
+            gh issue create -R "$GITHUB_REPOSITORY" --title "Repository audit" --label repo-audit --body-file audit.md
+          fi

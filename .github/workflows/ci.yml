@@ -1,0 +1,24 @@
+name: ci
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.9", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install ruff
+      - run: ruff check --line-length 120 --select E,F,W,I,B,UP --target-version py39 .
+      - run: python -m unittest discover -s tests -v
+      - name: Real run against this repository
+        run: ./gh-repo-audit -R "$GITHUB_REPOSITORY" --fail-on never
+        env:
+          GH_TOKEN: ${{ github.token }}

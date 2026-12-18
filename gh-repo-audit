@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# gh extension entry point: runs repo_audit.py with the first Python 3.9+ on PATH.
+set -euo pipefail
+dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+for py in python3 python py; do
+  if command -v "$py" >/dev/null 2>&1 && "$py" -c 'import sys; sys.exit(sys.version_info < (3, 9))' >/dev/null 2>&1; then
+    exec "$py" "$dir/repo_audit.py" "$@"
+  fi
+done
+echo "gh repo-audit needs Python 3.9 or newer on PATH: https://www.python.org/downloads/" >&2
+exit 2
