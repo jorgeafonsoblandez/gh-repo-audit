@@ -18,8 +18,8 @@ repositories, in one command:
 Every finding comes with the command or link that fixes it.
 
 ```text
-$ gh repo-audit
-Auditing 23 repositories...
+$ gh repo-audit -R you/firmware
+Auditing 1 repositories...
 you/firmware
   ERROR  `actions/upload-artifact@v3` has been retired by GitHub; steps using it fail.  [.github/workflows/main.yml:34]
          fix: Update to `actions/upload-artifact@v7`.
@@ -27,15 +27,18 @@ you/firmware
          fix: Update to `actions/download-artifact@v8`.
   WARN   `actions/checkout@v2` is 5 major versions behind (latest v7.0.1); old majors stop getting fixes and runtime updates.  [.github/workflows/component.yml:10]
          fix: Update to `actions/checkout@v7` after reading its release notes.
+  WARN   `actions/checkout@v4` is 3 major versions behind (latest v7.0.1); old majors stop getting fixes and runtime updates.  [.github/workflows/main.yml:19]
+         fix: Update to `actions/checkout@v7` after reading its release notes.
   INFO   No push for 1035 days. Archive it if it is finished.
          fix: gh repo archive you/firmware
+  INFO   Default branch master has no protection rule or ruleset: force pushes and deletion are allowed.
+         fix: https://github.com/you/firmware/settings/rules
+  ...
 
-you/site
-  ERROR  GitHub switched off workflow "rebuild" after 60 days without repository activity; its schedule no longer runs.  [.github/workflows/rebuild.yml]
-         fix: gh workflow enable 81234567 -R you/site
-...
-23 repositories audited: 4 error(s), 11 warning(s), 19 note(s). 9 with nothing to report.
+1 repositories audited: 2 error(s), 2 warning(s), 4 note(s). 0 with nothing to report.
 ```
+
+(A real run on a public repository, renamed.) Without `-R` it audits every repository you own.
 
 ## Install
 
@@ -102,7 +105,7 @@ single issue up to date with the Markdown report.
 
 One GraphQL query per 10 repositories reads metadata, workflow files, alerts, pull requests and branches. Then
 one REST call per repository with workflows reads their state and latest runs, and one call per distinct action
-finds its latest release. 23 repositories take about 10 seconds.
+finds its latest release. Nine repositories take about 6 seconds.
 
 ## Development
 
