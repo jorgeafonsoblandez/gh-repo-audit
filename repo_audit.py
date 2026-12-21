@@ -105,6 +105,8 @@ RUNS_ON = re.compile(r"""^\s*(?:-\s+)?runs-on:\s*(.+?)\s*(?:#.*)?$""")
 BLOCK_KEY = re.compile(r"^(\s*)(-\s+)?(run|script):\s*(.*)$")
 SHA = re.compile(r"^[0-9a-f]{40}$")
 MAJOR = re.compile(r"^v?(\d+)(?:[.\-].*)?$")
+WRITE_ALL = re.compile(r"^\s*permissions\s*:\s*['\"]?write-all['\"]?\s*(?:#.*)?$")
+MUTABLE_REFS = {"main", "master", "develop", "dev", "trunk", "latest", "head", "stable", "release"}
 PR_HEAD_REF = re.compile(r"\bref:\s*.*?(github\.event\.pull_request\.head\.(?:sha|ref)|github\.head_ref|refs/pull/)")
 
 
@@ -217,6 +219,22 @@ def lint_workflow(path: str, text: str) -> list[tuple[str, str, str, str]]:
                 "warn", "deprecated_command",
                 "`::set-output`/`::save-state` are deprecated. Write to `$GITHUB_OUTPUT` / `$GITHUB_STATE`.",
                 f"{path}:{no}",
+            ))
+    for no, line in enumerate(text.splitlines(), 1):
+        if WRITE_ALL.match(line):
+            out.append((
+                "warn", "write_all_permissions",
+                "`permissions: write-all` gives every job a token that can write to the whole repository. "
+                "Use `contents: read` and grant only the scopes each job needs.",
+                f"{path}:{no}",
+            ))
+    for action, ref, where in action_refs(path, text):
+        if ref.lower() in MUTABLE_REFS:
+            out.append((
+                "warn", "mutable_action_ref",
+                f"`{action}@{ref}` follows a branch, so whatever is pushed there next runs in your workflow "
+                "with your token. Pin a release tag or a full commit SHA.",
+                where,
             ))
     if not re.search(r"^\s*permissions\s*:", text, re.M):
         out.append((

@@ -163,6 +163,20 @@ jobs:
         self.assertEqual(self.lint(text), [("error", "retired_runner"), ("warn", "deprecated_command"),
                                            ("info", "no_permissions")])
 
+    def test_write_all_and_branch_refs(self):
+        text = """permissions: write-all
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: someone/tool@main
+      - uses: actions/checkout@v7
+      - uses: someone/other@0123456789abcdef0123456789abcdef01234567
+"""
+        out = ra.lint_workflow("w.yml", text)
+        self.assertEqual([(s, c, w) for s, c, _, w in out],
+                         [("warn", "write_all_permissions", "w.yml:1"), ("warn", "mutable_action_ref", "w.yml:6")])
+
     def test_versions_retired_outdated_and_pinned(self):
         refs = [
             ("actions/upload-artifact", "v3", "a.yml:3"),
