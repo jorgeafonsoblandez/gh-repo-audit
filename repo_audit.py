@@ -106,6 +106,7 @@ BLOCK_KEY = re.compile(r"^(\s*)(-\s+)?(run|script):\s*(.*)$")
 SHA = re.compile(r"^[0-9a-f]{40}$")
 MAJOR = re.compile(r"^v?(\d+)(?:[.\-].*)?$")
 WRITE_ALL = re.compile(r"^\s*permissions\s*:\s*['\"]?write-all['\"]?\s*(?:#.*)?$")
+FIRST_PARTY = {"actions", "github"}
 MUTABLE_REFS = {"main", "master", "develop", "dev", "trunk", "latest", "head", "stable", "release"}
 PR_HEAD_REF = re.compile(r"\bref:\s*.*?(github\.event\.pull_request\.head\.(?:sha|ref)|github\.head_ref|refs/pull/)")
 
@@ -234,6 +235,13 @@ def lint_workflow(path: str, text: str) -> list[tuple[str, str, str, str]]:
                 "warn", "mutable_action_ref",
                 f"`{action}@{ref}` follows a branch, so whatever is pushed there next runs in your workflow "
                 "with your token. Pin a release tag or a full commit SHA.",
+                where,
+            ))
+        elif not SHA.match(ref) and action.split("/")[0].lower() not in FIRST_PARTY:
+            out.append((
+                "info", "unpinned_action",
+                f"`{action}@{ref}` is a tag, and tags can be moved. For third-party actions pin the full commit SHA "
+                f"(keep the tag in a comment).",
                 where,
             ))
     if not re.search(r"^\s*permissions\s*:", text, re.M):

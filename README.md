@@ -86,6 +86,7 @@ It reads only. It never changes a repository; the `fix:` lines are for you to ru
 | `outdated_action` | warn / info | Behind the action's latest major: warn at 2+, note at 1. SHA-pinned actions are skipped |
 | `write_all_permissions` | warn | `permissions: write-all` in a workflow |
 | `mutable_action_ref` | warn | `uses: owner/action@main` (a branch, not a tag or SHA) |
+| `unpinned_action` | info | Third-party action (not `actions/*` or `github/*`) pinned to a tag instead of a commit SHA |
 | `deprecated_command` | warn | `::set-output` / `::save-state` |
 | `stale_dependency_prs` | warn | Dependabot or Renovate PRs open longer than `--pr-days` |
 | `no_license` | warn | Public repository with no license |

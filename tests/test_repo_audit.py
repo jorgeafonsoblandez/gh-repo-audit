@@ -177,6 +177,21 @@ jobs:
         self.assertEqual([(s, c, w) for s, c, _, w in out],
                          [("warn", "write_all_permissions", "w.yml:1"), ("warn", "mutable_action_ref", "w.yml:6")])
 
+    def test_third_party_tag_is_unpinned(self):
+        text = """permissions:
+  contents: read
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v4
+      - uses: someone/tool@v2
+      - uses: someone/other@0123456789abcdef0123456789abcdef01234567 # v2
+"""
+        out = ra.lint_workflow("w.yml", text)
+        self.assertEqual([(s, c, w) for s, c, _, w in out], [("info", "unpinned_action", "w.yml:9")])
+
     def test_versions_retired_outdated_and_pinned(self):
         refs = [
             ("actions/upload-artifact", "v3", "a.yml:3"),
