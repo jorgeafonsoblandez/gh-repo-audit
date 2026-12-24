@@ -57,7 +57,7 @@ gh repo-audit my-org                # an organization
 gh repo-audit -R owner/name         # one repository
 gh repo-audit --min-severity warn   # hide notes
 gh repo-audit --only workflow_disabled,workflow_failing
-gh repo-audit --format md > audit.md        # also json, csv
+gh repo-audit --format md > audit.md        # also json, csv, sarif
 ```
 
 | Option | Meaning |
@@ -68,6 +68,21 @@ gh repo-audit --format md > audit.md        # also json, csv
 | `--pr-days N` | Pull request age that counts as stale (default 30) |
 | `--no-version-check` | Skip the live lookup of each action's latest release |
 | `--fail-on error\|warn\|info\|never` | Exit 1 when a finding at that level exists (default `error`) |
+
+### Code scanning (SARIF)
+
+`--format sarif` writes SARIF 2.1.0, one run per repository, so findings can show up under a repository's
+Security tab. Code scanning takes one repository per upload, so audit one with `-R`:
+
+```sh
+gh repo-audit -R owner/name --format sarif --fail-on never > audit.sarif
+gh api repos/owner/name/code-scanning/sarifs -f commit_sha="$(git rev-parse HEAD)" -f ref=refs/heads/main \
+  -f sarif="$(gzip -c audit.sarif | base64 -w0)"
+```
+
+(or use `github/codeql-action/upload-sarif` in a workflow). A finding about a file points at that file and line;
+a finding about the repository as a whole (no license, no description, stale branches) points at `README.md`.
+Levels: error → error, warn → warning, info → note.
 
 It reads only. It never changes a repository; the `fix:` lines are for you to run.
 

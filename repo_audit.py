@@ -570,6 +570,43 @@ def render_md(findings: list[Finding], repos: list[dict]) -> str:
     return "\n".join(lines)
 
 
+SARIF_LEVEL = {"error": "error", "warn": "warning", "info": "note"}
+WHERE_FILE = re.compile(r"^(.+?):(\d+)(?: \(\+\d+ more\))?$")
+
+
+def render_sarif(findings: list[Finding]) -> str:
+    """SARIF 2.1.0, one run per repository (code scanning takes one repository per upload).
+
+    A finding about a file points at it; a finding about the repository as a whole points at README.md.
+    """
+    runs = []
+    for repo in dict.fromkeys(f.repo for f in findings):
+        mine = [f for f in findings if f.repo == repo]
+        rules = [{"id": c, "name": c, "shortDescription": {"text": c.replace("_", " ")}}
+                 for c in dict.fromkeys(f.check for f in mine)]
+        index = {r["id"]: i for i, r in enumerate(rules)}
+        results = []
+        for f in mine:
+            m = WHERE_FILE.match(f.where)
+            region = {"startLine": int(m.group(2))} if m else {"startLine": 1}
+            text = f.message + (f" Fix: {f.fix}" if f.fix else "")
+            results.append({
+                "ruleId": f.check, "ruleIndex": index[f.check], "level": SARIF_LEVEL[f.severity],
+                "message": {"text": text},
+                "locations": [{"physicalLocation": {
+                    "artifactLocation": {"uri": m.group(1) if m else "README.md"}, "region": region}}],
+            })
+        runs.append({
+            "tool": {"driver": {"name": "gh-repo-audit", "version": __version__,
+                                "informationUri": "https://github.com/jorgeafonsoblandez/gh-repo-audit",
+                                "rules": rules}},
+            "automationDetails": {"id": f"gh-repo-audit/{repo}/"},
+            "results": results,
+        })
+    return json.dumps({"$schema": "https://json.schemastore.org/sarif-2.1.0.json", "version": "2.1.0",
+                       "runs": runs}, indent=2, ensure_ascii=False)
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(
         prog="gh repo-audit",
@@ -586,7 +623,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--stale-days", type=int, default=180, help="Branch age that counts as stale (default 180)")
     p.add_argument("--pr-days", type=int, default=30, help="PR age that counts as stale (default 30)")
     p.add_argument("--no-version-check", action="store_true", help="Do not look up the latest version of each action")
-    p.add_argument("--format", choices=("text", "md", "json", "csv"), default="text")
+    p.add_argument("--format", choices=("text", "md", "json", "csv", "sarif"), default="text")
     p.add_argument("--fail-on", choices=(*SEVERITIES, "never"), default="error",
                    help="Exit 1 when a finding at this level or worse exists (default error)")
     p.add_argument("--version", action="version", version=f"gh-repo-audit {__version__}")
@@ -623,6 +660,8 @@ def main(argv: list[str] | None = None) -> int:
         w = csv.DictWriter(sys.stdout, fieldnames=list(Finding.__dataclass_fields__), lineterminator="\n")
         w.writeheader()
         w.writerows(asdict(f) for f in findings)
+    elif args.format == "sarif":
+        print(render_sarif(findings))
     elif args.format == "md":
         print(render_md(findings, repos))
     else:

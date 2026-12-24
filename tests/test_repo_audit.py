@@ -342,6 +342,26 @@ class Cli(unittest.TestCase):
         _, out = self.capture(["--format", "csv", "--min-severity", "warn"])
         self.assertNotIn("no_description", out)
 
+    def test_sarif_output(self):
+        self.fake_gh([repo(description="", licenseInfo=None, workflows={"entries": [{"name": "ci.yml", "object": {
+            "isBinary": False, "text": "on: push\njobs:\n  a:\n    runs-on: ubuntu-20.04\n    steps:\n      - run: x\n"}}]})])
+        graphql = ra.gh_json
+        ra.gh_json = lambda args, allow_errors=False: (
+            {"workflows": [], "workflow_runs": []} if args[0].startswith("repos/") else graphql(args, allow_errors))
+        _, out = self.capture(["--format", "sarif", "--no-version-check", "--only", "no_license,retired_runner"])
+        doc = json.loads(out)
+        self.assertEqual(doc["version"], "2.1.0")
+        run = doc["runs"][0]
+        by_rule = {r["ruleId"]: r for r in run["results"]}
+        self.assertEqual(by_rule["no_license"]["level"], "warning")
+        loc = by_rule["no_license"]["locations"][0]["physicalLocation"]
+        self.assertEqual(loc["artifactLocation"]["uri"], "README.md")
+        loc = by_rule["retired_runner"]["locations"][0]["physicalLocation"]
+        self.assertEqual(loc["artifactLocation"]["uri"], ".github/workflows/ci.yml")
+        self.assertEqual(loc["region"]["startLine"], 4)
+        for r in run["results"]:
+            self.assertEqual(run["tool"]["driver"]["rules"][r["ruleIndex"]]["id"], r["ruleId"])
+
 
 if __name__ == "__main__":
     unittest.main()
