@@ -344,7 +344,8 @@ class Cli(unittest.TestCase):
 
     def test_sarif_output(self):
         self.fake_gh([repo(description="", licenseInfo=None, workflows={"entries": [{"name": "ci.yml", "object": {
-            "isBinary": False, "text": "on: push\njobs:\n  a:\n    runs-on: ubuntu-20.04\n    steps:\n      - run: x\n"}}]})])
+            "isBinary": False,
+            "text": "on: push\njobs:\n  a:\n    runs-on: ubuntu-20.04\n    steps:\n      - run: x\n"}}]})])
         graphql = ra.gh_json
         ra.gh_json = lambda args, allow_errors=False: (
             {"workflows": [], "workflow_runs": []} if args[0].startswith("repos/") else graphql(args, allow_errors))
