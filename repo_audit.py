@@ -607,6 +607,31 @@ def render_sarif(findings: list[Finding]) -> str:
                        "runs": runs}, indent=2, ensure_ascii=False)
 
 
+def load_baseline(path: str) -> Counter:
+    """Count the findings in a previous `--format json` report, keyed by (repo, check, where).
+
+    The message is left out of the key because it holds ages ("3 days ago") that change between runs."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+        return Counter((d["repo"], d["check"], d.get("where", "")) for d in data)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise GhError(f"cannot read baseline {path}: {exc}") from exc
+
+
+def drop_baseline(findings: list[Finding], baseline: Counter) -> list[Finding]:
+    """Keep only findings that are not covered by the baseline."""
+    left = Counter(baseline)
+    new = []
+    for f in findings:
+        key = (f.repo, f.check, f.where)
+        if left[key] > 0:
+            left[key] -= 1
+        else:
+            new.append(f)
+    return new
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(
         prog="gh repo-audit",
@@ -623,6 +648,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--stale-days", type=int, default=180, help="Branch age that counts as stale (default 180)")
     p.add_argument("--pr-days", type=int, default=30, help="PR age that counts as stale (default 30)")
     p.add_argument("--no-version-check", action="store_true", help="Do not look up the latest version of each action")
+    p.add_argument("--baseline", metavar="FILE",
+                   help="A previous --format json report; only findings not in it are shown and counted")
     p.add_argument("--format", choices=("text", "md", "json", "csv", "sarif"), default="text")
     p.add_argument("--fail-on", choices=(*SEVERITIES, "never"), default="error",
                    help="Exit 1 when a finding at this level or worse exists (default error)")
@@ -630,6 +657,7 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
 
     try:
+        baseline = load_baseline(args.baseline) if args.baseline else None
         owner = args.owner
         if not args.repo and not owner:
             owner = gh_json(["user"])["login"]
@@ -653,6 +681,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.only:
         wanted = {c.strip() for c in args.only.split(",")}
         findings = [f for f in findings if f.check in wanted]
+    if baseline is not None:
+        findings = drop_baseline(findings, baseline)
 
     if args.format == "json":
         print(json.dumps([asdict(f) for f in findings], indent=2, ensure_ascii=False))

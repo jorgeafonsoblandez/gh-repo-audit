@@ -67,7 +67,20 @@ gh repo-audit --format md > audit.md        # also json, csv, sarif
 | `--stale-days N` | Branch age that counts as stale (default 180) |
 | `--pr-days N` | Pull request age that counts as stale (default 30) |
 | `--no-version-check` | Skip the live lookup of each action's latest release |
+| `--baseline FILE` | Show (and fail on) only findings missing from an earlier `--format json` report |
 | `--fail-on error\|warn\|info\|never` | Exit 1 when a finding at that level exists (default `error`) |
+
+### Only new findings (baseline)
+
+Save a report once, then compare later runs against it, for example in a weekly job:
+
+```
+gh repo-audit --format json --fail-on never > baseline.json
+gh repo-audit --baseline baseline.json          # lists and fails on new findings only
+```
+
+Findings are matched by repository, check and file, so a changing age such as "3 days ago" does not make an
+old finding look new. Refresh `baseline.json` when you accept the current state.
 
 ### Code scanning (SARIF)
 

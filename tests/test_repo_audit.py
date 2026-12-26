@@ -342,6 +342,24 @@ class Cli(unittest.TestCase):
         _, out = self.capture(["--format", "csv", "--min-severity", "warn"])
         self.assertNotIn("no_description", out)
 
+    def test_baseline_hides_known_findings(self):
+        import tempfile
+        self.fake_gh([repo(description="", licenseInfo=None)])
+        _, out = self.capture(["--format", "json", "--only", "no_license,no_description"])
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "base.json"
+            path.write_text(out, encoding="utf-8")
+            code, out = self.capture(["--format", "json", "--baseline", str(path)])
+            self.assertEqual(json.loads(out), [])
+            self.assertEqual(code, 0)
+            # Only no_license is in the baseline now: no_description is reported as new.
+            path.write_text(json.dumps([e for e in json.loads(path.read_text()) if e["check"] == "no_license"]))
+            _, out = self.capture(["--format", "json", "--baseline", str(path)])
+            self.assertEqual({e["check"] for e in json.loads(out)}, {"no_description"})
+            path.write_text("not json")
+            code, _ = self.capture(["--format", "json", "--baseline", str(path)])
+            self.assertEqual(code, 2)
+
     def test_sarif_output(self):
         self.fake_gh([repo(description="", licenseInfo=None, workflows={"entries": [{"name": "ci.yml", "object": {
             "isBinary": False,
